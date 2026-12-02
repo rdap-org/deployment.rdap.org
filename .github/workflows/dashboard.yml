@@ -94,7 +94,7 @@ jobs:
             "$(jq -r .apiInfo.storageApi.downloadUrl b2.json)/file/rdap-deployment/$DB_FILENAME" \
             || true
 
-        run: ls -lh "$DB_FILENAME"
+      - run: ls -lh "$DB_FILENAME"
 
       - name: create site directory
         run: |
