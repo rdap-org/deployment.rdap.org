@@ -88,11 +88,13 @@ jobs:
 
       - name: download database
         run: |
-          curl --silent --fail \
+          curl --silent --fail --remote-time \
             --header "Authorization: $(jq -r .authorizationToken b2.json)" \
             --output "$DB_FILENAME" \
             "$(jq -r .apiInfo.storageApi.downloadUrl b2.json)/file/rdap-deployment/$DB_FILENAME" \
             || true
+
+        run: ls -lh "$DB_FILENAME"
 
       - name: create site directory
         run: |
