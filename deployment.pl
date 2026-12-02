@@ -41,7 +41,30 @@ pod2usage(1) unless (GetOptions(
 
 pod2usage(0) if ($help);
 
-$update = $render = 1 if (!$update && !$render);
+my $db = DBI->connect(
+    'dbi:SQLite:dbname='.$ARGV[0],
+    {
+        'RaiseError' => 1,
+        'AutoCommit' => 1,
+    },
+);
+
+say STDERR 'connected to database';
+
+$db->do(q{CREATE TABLE IF NOT EXISTS update_log (
+    `id` INTEGER PRIMARY KEY,
+    `datetime` STRING
+)});
+
+if (!$update && !$render) {
+    my $dsth = $db->prepare('SELECT STRFTIME("%s", MAX(`datetime`)) FROM `update_log`');
+    $dsth->execute;
+    my $dt = time()-$dsth->fetchrow_arrayref->[0];
+    printf(STDERR qq{database was last updated %us ago\n}, $dt);
+
+    $update = 1 if ($dt >= 86400);
+    $render = 1;
+}
 
 my $TODAY = strftime("%Y-%m-%d", gmtime);
 
@@ -70,16 +93,6 @@ waitpid($pid, 0);
 
 say STDERR 'generated U-label mapping';
 
-my $db = DBI->connect(
-    'dbi:SQLite:dbname='.$ARGV[0],
-    {
-        'RaiseError' => 1,
-        'AutoCommit' => 1,
-    },
-);
-
-say STDERR 'connected to database';
-
 update_db() if ($update);
 
 render_html() if ($render);
@@ -89,6 +102,8 @@ say STDERR 'done';
 exit(0);
 
 sub update_db {
+    say STDERR 'updating database...';
+
     $db->do(q{
         CREATE TABLE IF NOT EXISTS rdap_deployment_report (
             `id` INTEGER PRIMARY KEY,
@@ -271,6 +286,8 @@ sub update_db {
             say STDERR sprintf('updated .%s', $tld);
         }
     }
+
+    $db->do(q{INSERT INTO `update_log` VALUES (NULL, DATETIME("NOW"))})
 }
 
 sub render_html {
