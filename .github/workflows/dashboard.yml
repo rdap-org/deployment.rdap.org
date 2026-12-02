@@ -5,7 +5,7 @@ on:
     branches:
       - main
   schedule:
-    - cron: "36 0 * * *"
+    - cron: "36 */3 * * *"
   workflow_dispatch:
 
 env:
