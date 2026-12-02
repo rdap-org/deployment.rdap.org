@@ -62,7 +62,7 @@ if (!$update && !$render) {
     my $dt = time()-$dsth->fetchrow_arrayref->[0];
     printf(STDERR qq{database was last updated %us ago\n}, $dt);
 
-    $update = 1 if ($dt >= 86400);
+    $update = 1 if ($dt >= 86700);
     $render = 1;
 }
 
