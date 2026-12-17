@@ -1,4 +1,4 @@
-#!/usr/bin/perl
+#!/usr/bin/env perl
 use Carp;
 use DBI;
 use Data::Mirror qw(mirror_str mirror_fh mirror_json mirror_csv);
@@ -18,13 +18,14 @@ use Object::Anon;
 use Pod::Usage;
 use POSIX qw(strftime);
 use Template::Liquid;
+use URI;
 use constant {
     TLD_LIST_URL            => 'https://data.iana.org/TLD/tlds-alpha-by-domain.txt',
     RDAP_BOOTSTRAP_URL      => 'https://data.iana.org/rdap/dns.json',
     IANA_ROOT_DB_URL        => 'https://data.iana.org/TLD/v1/tlds.json',
     DOMAINTOOLS_STATS_URL   => 'https://importhtml.site/csv/?url=https%3A//research.domaintools.com/statistics/tld-counts/&idx=2',
     STATDNS_STATS_URL       => 'https://importhtml.site/csv/?url=https%3A//www.statdns.com/',
-    NTLDSTATS_STATS_URL     => 'https://importhtml.site/csv/?url=https%3A//ntldstats.com/tld/',
+    NTLDDATA_STATS_URL      => 'https://ntlddata.com/api/v1/tld?scope=all',
     PAGE_TEMPLATE           => 'https://raw.githubusercontent.com/rdap-org/about.rdap.org/main/_layouts/page.html',
     STEALTH_LIST            => 'https://etc.gavinbrown.xyz/stealth.dat',
 };
@@ -175,15 +176,31 @@ sub update_db {
     };
 
     eval {
-        foreach my $row (@{mirror_csv(NTLDSTATS_STATS_URL)}) {
-            next if ('ARRAY' ne ref($row) || scalar(@{$row}) != 10);
+        my $url = URI->new(NTLDDATA_STATS_URL);
 
-            my $tld = clean_tld([ split(/[ \r\n]+/, $row->[2], 2) ]->[0]);
+        my $page = 1;
+        while (1) {
+            say STDERR 'getting page '.$page;
 
-            $dums{$tld} = clean_int($row->[7]);
+            $url->query_form(per => 500, page => $page);
+
+            my $res = mirror_json($url);
+            foreach my $tld (@{$res->{data}}) {
+                use Data::Printer;
+                $dums{$tld->{tld}} = $tld->{domains};
+            }
+
+            if (scalar(@{$res->{data}}) < 500) {
+                last;
+
+            } else {
+                $page++;
+
+            }
         }
 
-        say STDERR 'retrieved DUM stats from nTLDStats';
+        say STDERR 'retrieved DUM stats from nTLDData';
+        exit;
     };
 
     say STDERR $@ if ($@);
