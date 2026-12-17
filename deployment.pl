@@ -178,19 +178,24 @@ sub update_db {
     eval {
         my $url = URI->new(NTLDDATA_STATS_URL);
 
+	my $page_size = 500;
         my $page = 1;
+
         while (1) {
             say STDERR 'getting page '.$page;
 
-            $url->query_form(per => 500, page => $page);
+            $url->query_form(
+                per => $page_size,
+                page => $page
+            );
 
             my $res = mirror_json($url);
+
             foreach my $tld (@{$res->{data}}) {
-                use Data::Printer;
                 $dums{$tld->{tld}} = $tld->{domains};
             }
 
-            if (scalar(@{$res->{data}}) < 500) {
+            if (scalar(@{$res->{data}}) < $page_size) {
                 last;
 
             } else {
